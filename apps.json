@@ -1,1 +1,28 @@
-{"apps":[{"apk_pattern":"^MusePrime_.*_android\\.apk$","author_name":"Shihab Mahmud","categories":["Internet","Productivity"],"id":"com.museprime.app","issue_tracker":"https://github.com/anonymous-nation/museprime/issues","license":"Apache-2.0","name":"MusePrime","repo":"anonymous-nation/museprime","source_code":"https://github.com/anonymous-nation/museprime","summary":"Multi-account Muse client with isolated sessions and one-click switching","website":"https://github.com/anonymous-nation/museprime"}],"repo":{"author":"anonymous-nation","description":"F-Droid repository for MusePrime, the free and open-source multi-account Muse client, mirrored by anonymous-nation.","fingerprint":"TO_BE_FILLED_AFTER_FIRST_KEY_GENERATION","name":"MusePrime F-Droid Repo","url":"https://anonymous-nation.github.io/fdroid-repo/repo","website":"https://anonymous-nation.github.io/fdroid-repo/"}}
+{
+  "apps": [
+    {
+      "apk_pattern": "^MusePrime_.*_android\\.apk$",
+      "author_name": "Shihab Mahmud",
+      "categories": [
+        "Internet",
+        "Productivity"
+      ],
+      "id": "com.museprime.app",
+      "issue_tracker": "https://github.com/anonymous-nation/museprime/issues",
+      "license": "Apache-2.0",
+      "name": "MusePrime",
+      "repo": "anonymous-nation/museprime",
+      "source_code": "https://github.com/anonymous-nation/museprime",
+      "summary": "Multi-account Muse client with isolated sessions and one-click switching",
+      "website": "https://github.com/anonymous-nation/museprime"
+    }
+  ],
+  "repo": {
+    "author": "anonymous-nation",
+    "description": "F-Droid repository for MusePrime, the free and open-source multi-account Muse client, mirrored by anonymous-nation.",
+    "fingerprint": "A8C6E4849AEE3984CCD4CB45A377F28EBAC57833917138B0B7D48812F37635EE",
+    "name": "MusePrime F-Droid Repo",
+    "url": "https://museprime-fdroid.vercel.app/repo",
+    "website": "https://museprime-fdroid.vercel.app/"
+  }
+}
