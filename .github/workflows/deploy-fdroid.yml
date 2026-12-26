@@ -1,0 +1,120 @@
+name: Deploy F-Droid repository
+
+# Rebuilds the signed F-Droid index from the latest MusePrime release and
+# publishes it to GitHub Pages. Original workflow for
+# anonymous-nation/fdroid-repo.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   FDROID_KEYSTORE_BASE64  base64 of the .jks signing keystore
+#   FDROID_KEY_ALIAS        key alias inside the keystore
+#   FDROID_KEYSTORE_PASS    keystore password
+#   FDROID_KEY_PASS         key password
+# Pages source must be set to "GitHub Actions"
+# (Settings > Pages > Build and deployment > Source).
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Every 6 hours, offset from the hour to avoid the top-of-hour rush.
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fdroid-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build signed index and deploy to Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Java (keytool/jarsigner for index signing)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install fdroidserver
+        run: |
+          python -m pip install --upgrade pip
+          pip install fdroidserver qrcode
+
+      # fdroidserver needs apksigner to verify the APK and sign the index.
+      # It ships with the Android SDK build-tools but is not on PATH.
+      - name: Locate apksigner
+        run: |
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null \
+            | sort -V | tail -n 1)"
+          if [ -z "$apksigner" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+              "build-tools;34.0.0" >/dev/null
+            apksigner="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          fi
+          test -x "$apksigner"
+          echo "FDROID_APKSIGNER=$apksigner" >> "$GITHUB_ENV"
+          echo "Using apksigner: $apksigner"
+
+      - name: Restore signing keystore from secrets
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASS }}
+          FDROID_KEY_PASS: ${{ secrets.FDROID_KEY_PASS }}
+        run: |
+          missing=0
+          for name in FDROID_KEYSTORE_BASE64 FDROID_KEY_ALIAS \
+                      FDROID_KEYSTORE_PASS FDROID_KEY_PASS; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the four FDROID_* secrets before the first run."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$FDROID_KEYSTORE_BASE64" | base64 --decode \
+            > "$RUNNER_TEMP/fdroid-keystore.jks"
+          chmod 600 "$RUNNER_TEMP/fdroid-keystore.jks"
+          echo "Keystore restored (contents not shown)."
+
+      - name: Build signed F-Droid index and landing page
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FDROID_KEYSTORE_PATH: ${{ runner.temp }}/fdroid-keystore.jks
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASS }}
+          FDROID_KEY_PASS: ${{ secrets.FDROID_KEY_PASS }}
+        run: python3 scripts/sync_fdroid.py
+
+      - name: Remove keystore from runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/fdroid-keystore.jks"
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
